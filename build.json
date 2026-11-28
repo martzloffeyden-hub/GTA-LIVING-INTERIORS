@@ -1,0 +1,7 @@
+{ "name": "Living Interiors", "version": "1.0.0",
+  "assemblies": [ { "name": "LivingInteriors", "target": "library", "sources": ["src/*.cs"],
+                    "refs": ["ScriptHookVDotNet3.dll"] } ],
+  "tests": [ { "name": "InteriorTests", "sources": ["src/InteriorRules.cs", "src/PropCatalog.cs", "tests/InteriorTests.cs"] } ],
+  "script_types": [ { "assembly": "LivingInteriors", "type": "LivingInteriors.InteriorsScript" } ],
+  "package": { "scripts/LivingInteriors.dll": "build/LivingInteriors.dll", "scripts/LivingInteriors.ini": "LivingInteriors.ini" },
+  "runtime_files": ["scripts/LivingInteriors.log"] }

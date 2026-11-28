@@ -1,0 +1,222 @@
+{
+  "name": "Living Interiors",
+  "repo": "GTA-LIVING-INTERIORS",
+  "assembly": "LivingInteriors",
+  "category": "city",
+  "tagline": "Bars, offices and clinics fill with staff and customers by hour; building doors open",
+  "summary": "Every interior you walk into is surveyed and filled with staff and customers who follow the hour and the day of the week, then pay and leave. Pull a weapon and people panic, someone calls 911, and an entry team has to reach the door and clear the rooms. Residential and office facades also become doors you open with E.",
+  "highlights": [
+    "Identifies the venue (bar, club, restaurant, casino, hospital, office, shop...) from map blip, furniture models and game scenarios",
+    "Hourly occupancy curves per venue, busier on Friday and Saturday nights, bars closed 2 a.m. to 11 a.m.",
+    "Staff at their post by real ratios: 1 bartender per ~25 drinkers, 1 waiter per ~12 diners, 1 nurse per 4 patients",
+    "Armed threat or gunfire triggers panic, delayed 911 calls, then an entry team that clears rooms with weapons up",
+    "A dense crowd hides you from officers; sprinting or a drawn weapon gives you away; witnesses point out where you went",
+    "Facades of homes, hotels and offices open with E into real game interiors, with service exits and no loading screen"
+  ],
+  "how_it_works": "A tick loop (frame, 100 ms and 500 ms timers) tracks the player's interior id. A new interior starts a multi-tick survey that samples navmesh spots inside that interior, classifies loose furniture by model hash through a generated catalog, reads scenario types and the nearest map blip, and tests sight lines from the door and the hall to find hiding places and back-of-house areas. The pure rules in InteriorRules (occupancy curves, staff ratios, Little's-law arrival chance, log-normal stays, panic odds, 911 delays, entry-team timing, door planning) pick who to spawn; a per-person state machine drives scenarios, walking loops and payment. Police are spawned only after a delay computed from the distance to the door, then clear the surveyed spots. Facades are detected with raycasts, mapped by a hash of the 30 m cell to template interiors that are pinned in memory while you approach.",
+  "controls": [
+    {
+      "keys": "E (INPUT_CONTEXT)",
+      "action": "Enter a building facade, leave through the front door, or use the service exit when prompted"
+    }
+  ],
+  "requirements": [
+    {
+      "name": "ScriptHookVDotNet 3",
+      "version": "3.7.0 nightly (built against nightly.188)",
+      "required": true
+    },
+    {
+      "name": "Enable All Interiors (third-party)",
+      "version": "any",
+      "required": false,
+      "note": "Loads the online-map interiors. The crowds and police work in any loaded interior without it; the building doors need the online template interiors it loads, and offer no door when none is available."
+    },
+    {
+      "name": "Tactical Pursuit",
+      "version": "any",
+      "required": false,
+      "note": "Optional companion: supplies the pursuit phase and last known position so officers must really see you; without it the mod uses the vanilla wanted level."
+    }
+  ],
+  "config": [
+    {
+      "section": "General",
+      "key": "Enabled",
+      "default": "true",
+      "description": "Master switch for the whole mod"
+    },
+    {
+      "section": "General",
+      "key": "Notifications",
+      "default": "true",
+      "description": "Show place name, venue type and crowd level when you enter an interior"
+    },
+    {
+      "section": "Life",
+      "key": "MaxPeds",
+      "default": "16",
+      "description": "Cap on peds added in an interior, including the police team (clamped 4-40; 16 advised on integrated graphics)"
+    },
+    {
+      "section": "Life",
+      "key": "Density",
+      "default": "1.0",
+      "description": "Crowd multiplier: 0.5 half as many people, 1.5 more (clamped 0.2-2)"
+    },
+    {
+      "section": "Life",
+      "key": "Conversations",
+      "default": "true",
+      "description": "People who chat really talk to each other with game voices"
+    },
+    {
+      "section": "Life",
+      "key": "WitnessesCall911",
+      "default": "true",
+      "description": "An employee or customer calls 911 after an armed threat or gunfire"
+    },
+    {
+      "section": "Police",
+      "key": "IndoorSearch",
+      "default": "true",
+      "description": "Entry team and room-by-room search"
+    },
+    {
+      "section": "Police",
+      "key": "WitnessesPoint",
+      "default": "true",
+      "description": "Witnesses tell officers where you went"
+    },
+    {
+      "section": "Police",
+      "key": "CrowdCover",
+      "default": "true",
+      "description": "A dense crowd around you reduces what officers see (published as LivingInteriors.Crowd)"
+    },
+    {
+      "section": "Police",
+      "key": "MaxOfficersInside",
+      "default": "6",
+      "description": "Maximum officers sent inside (clamped 0-10)"
+    },
+    {
+      "section": "Doors",
+      "key": "BuildingDoors",
+      "default": "true",
+      "description": "Residential, hotel and office facades open with E"
+    },
+    {
+      "section": "Doors",
+      "key": "BackExits",
+      "default": "true",
+      "description": "Service exit to the street behind when the building has one"
+    },
+    {
+      "section": "Doors",
+      "key": "IntrusionCallsPolice",
+      "default": "false",
+      "description": "A resident surprised at home calls the police even if you are unarmed (false: he shouts and backs away without a call; an armed threat always calls)"
+    },
+    {
+      "section": "Doors",
+      "key": "FadeMs",
+      "default": "250",
+      "description": "Door fade duration in milliseconds, 0 for a hard cut (clamped 0-1000)"
+    }
+  ],
+  "bus": {
+    "publishes": [
+      {
+        "key": "LivingInteriors.Inside",
+        "type": "bool",
+        "meaning": "True while the player is inside a surveyed interior; Dense Traffic LS pauses on it"
+      },
+      {
+        "key": "LivingInteriors.Crowd",
+        "type": "double[]",
+        "meaning": "{ crowd cover 0..0.8, game time ms }; 0 when alone, sprinting or armed"
+      },
+      {
+        "key": "LivingInteriors.Tip",
+        "type": "double[]",
+        "meaning": "{ x, y, z, game time ms } witness tip about where the player went"
+      }
+    ],
+    "reads": [
+      {
+        "key": "TacticalPursuit.Phase",
+        "from": "Tactical Pursuit",
+        "meaning": "int: -1 absent, 0 idle, 1 contact, 2 lost, 3 search"
+      },
+      {
+        "key": "TacticalPursuit.Lkp",
+        "from": "Tactical Pursuit",
+        "meaning": "float[3] last known position of the player"
+      }
+    ]
+  },
+  "tests": {
+    "count": 3136,
+    "bench": "tests/InteriorTests.cs",
+    "what": "Console bench for the pure rules and the furniture catalog: venue classification, hourly occupancy and closing times, staff ratios and the ped cap, stay durations, Little's-law arrivals, panic and 911 odds, entry-team timing, concealment and crowd cover, search order, deterministic door planning and addresses, facade filtering. No game calls are exercised."
+  },
+  "stats": {
+    "cs_lines": 3010,
+    "source_files": 8
+  },
+  "status": {
+    "level": "loaded",
+    "evidence": "LivingInteriors.log in the game scripts folder has 14 lines (HH:mm:ss only, no dates) covering 3 starts. Three entries were a protagonist's home (left untouched by design) and one survey of an office interior (venue=Office, 55 spots, 8 seats) where no NPCs were spawned (npcs=0 team=0 spawned=0). No errors in the log. The build report states gameplay was not tested."
+  },
+  "compat": {
+    "legacy": "supported",
+    "enhanced_compile": "fails: Ped.Create, Ped.CreateRandom",
+    "enhanced_runtime": "untested"
+  },
+  "player_safety": "Nothing here injures the player directly: crowds only react, 911 calls only raise the wanted level (1 star for threats, 2 for gunfire). The indoor police are the exception: once you have a wanted level and they engage, they fight like ordinary police (TASK_COMBAT_PED). There is no dedicated player shield in this mod.",
+  "limitations": [
+    "Gameplay evidence is thin: the log shows the mod loaded and surveyed one office, with no crowd observed",
+    "Venue detection is heuristic; rooms it cannot classify, or with fewer than 3 walkable spots, stay empty",
+    "The furniture catalog comes from one name list and regex rules, so custom or renamed props are missed",
+    "Facade doors lead to a small set of shared template interiors, not to unique buildings",
+    "Building doors need the online-map interiors (for example via Enable All Interiors); otherwise no door is offered",
+    "Indoor police fight the player once they engage; there is no player shield",
+    "SHVDN Enhanced compile probe fails on Ped.Create and Ped.CreateRandom; Enhanced runtime is untested"
+  ],
+  "roadmap": [
+    "Observe and tune a full crowd session in bars, clubs and the casino with a real log",
+    "Port ped creation to the API shared by SHVDN Legacy and Enhanced",
+    "Add more template interiors behind facades",
+    "Add a player shield to the indoor police team"
+  ],
+  "history": [
+    {
+      "date": "2026-11-15",
+      "event": "Version 1.0 built: zero compiler warnings, 3136 checks passing, reflection check OK, gameplay marked as not tested"
+    },
+    {
+      "date": "2026-11-15",
+      "event": "First in-game sessions: the mod loaded three times, left a hero's home alone and surveyed an office interior"
+    },
+    {
+      "date": "2026-11-28",
+      "event": "Published as a clean English repository"
+    }
+  ],
+  "human_contributions": [
+    "The project owner set the 16-ped default and the FPS caps (MaxPeds, MaxOfficersInside) for a laptop with integrated graphics, as the INI comment states",
+    "The project owner's rule that story interiors are left as the game scripts them: protagonist homes are never touched and nothing runs during missions",
+    "The project owner wanted the mod to build on Enable All Interiors rather than load interiors itself"
+  ],
+  "source_matched": "Project root src/ builds LivingInteriors.dll with SHA-256 D1AD4799...5662, identical to the copy in the disabled-profile folder (GTA_PROFILS_V1 Desactives scripts). The game scripts folder has no LivingInteriors.dll at present, only the INI (identical to the source INI) and the log. BUILD_REPORT.txt of the source reports the same hash and 3136 checks.",
+  "excluded": [
+    "Compiled DLL and test EXE (rebuilt from source by scripts/build.ps1)",
+    "Install, rollback and build scripts of the source project (replaced by the template scripts; the old build script had a hard-coded game path)",
+    "BUILD_REPORT.txt and the runtime log (generated files)",
+    "Game path in tools/GEN_PROPS.ps1 turned into the mandatory -ObjectList parameter"
+  ],
+  "acknowledgements": [
+    "Interior entry coordinates were cross-checked with the open-source bob74_ipl project (Bob74)."
+  ]
+}

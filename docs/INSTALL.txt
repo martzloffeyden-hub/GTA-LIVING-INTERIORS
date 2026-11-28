@@ -1,0 +1,25 @@
+Living Interiors 1.0.0 - install
+
+Bars, offices and clinics fill with staff and customers by hour; building doors open
+
+REQUIREMENTS (GTA V Legacy, story mode)
+  - ScriptHookV matching your game build
+  - ScriptHookVDotNet 3 3.7.0 nightly (built against nightly.188)
+  - Enable All Interiors (third-party) any (optional)
+  - Tactical Pursuit any (optional)
+
+INSTALL
+  1. Right-click the zip > Properties > Unblock, then extract it.
+  2. Copy the "scripts" folder into your GTA V folder (next to GTA5.exe). It adds:
+     scripts/LivingInteriors.dll
+     scripts/LivingInteriors.ini
+  3. Start story mode.
+
+CONTROLS
+  E (INPUT_CONTEXT)      Enter a building facade, leave through the front door, or use the service exit when prompted
+
+UNINSTALL
+  Delete the files above (plus the .log / state files the mod created next to them).
+
+Never use script mods in GTA Online.
+Docs, source and bug reports: https://github.com/martzloffeyden-hub/GTA-LIVING-INTERIORS
